@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Selective Font Replacer
 // @namespace    local
-// @version      1.1.3
+// @version      1.1.4
 // @description  대상 폰트를 유니코드 기반 문자별 폰트 분할해서 교체
 // @author       bluedahlia83
 // @match        *://*/*
@@ -49,13 +49,16 @@ const CONFIG = {
     // 1. 알파벳 및 기본 구두점
     {
       locals: ["Ubuntu-R", "Ubuntu"],
-      unicodeRange: "U+0000-002F, U+003A-00FF",
+      unicodeRange: [
+        "U+0000-002F",
+        "U+0030-0039", // 숫자
+        "U+003A-00FF",
+      ].join(", "),
     },
     // 2. 숫자 및 CJK/일본어
     {
       locals: ["migu-1c-regular", "Migu 1C Regular"],
       unicodeRange: [
-        "U+0030-0039", // 숫자
         "U+3000-303F", // CJK 기호 및 구두점
         "U+3040-309F", // 히라가나
         "U+30A0-30FF", // 가타카나
