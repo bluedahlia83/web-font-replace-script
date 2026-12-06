@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Selective Font Replacer
 // @namespace    local
-// @version      1.1.5
+// @version      1.1.6
 // @description  대상 폰트를 유니코드 기반 문자별 폰트 분할해서 교체
 // @author       bluedahlia83
 // @match        *://*/*
@@ -58,7 +58,7 @@ const CONFIG = {
     },
     // 2. 숫자 및 CJK/일본어
     {
-      locals: ["migu-1c-regular", "Migu 1C Regular"],
+      locals: ["clamp-1c-w5-regular", "Clamp 1c W5"],
       unicodeRange: [
         "U+3000-303F", // CJK 기호 및 구두점
         "U+3040-309F", // 히라가나
@@ -97,7 +97,7 @@ function buildStylesheet({ targetFonts, fallbackFamily, segments }) {
   const families = [...targetFonts, fallbackFamily];
   const fontFaceCss = families.map((font) => buildFontFaceRules(font, segments)).join("\n");
 
-  const bodyFallbackCss = `body { font-family: "${fallbackFamily}", sans-serif; }`;
+  const bodyFallbackCss = `body { font-family: "${fallbackFamily}", "Noto Sans CJK JP", sans-serif; }`;
 
   return `${fontFaceCss}\n${bodyFallbackCss}`;
 }
