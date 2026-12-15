@@ -94,8 +94,9 @@ function buildFontFaceRules(fontFamily, segments) {
 }
 
 function buildStylesheet({ fallbackFamily, targetFonts, segments }) {
-  const fontFaceCss = targetFonts.map((font) => buildFontFaceRules(font, segments)).join("\n");
-  const bodyFallbackCss = `body { font-family: "${fallbackFamily}", "Noto Sans CJK JP", sans-serif; }`;
+  const families = [...targetFonts, fallbackFamily];
+  const fontFaceCss = families.map((font) => buildFontFaceRules(font, segments)).join("\n");
+  const bodyFallbackCss = `body { font-family: "${fallbackFamily}", "Noto Sans CJK JP", "Segoe UI Symbol", "Segoe UI Emoji", system-ui, sans-serif; }`;
 
   return `${fontFaceCss}\n${bodyFallbackCss}`;
 }
