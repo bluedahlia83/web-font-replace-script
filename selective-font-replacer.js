@@ -1,11 +1,11 @@
 // ==UserScript==
 // @name         Selective Font Replacer
 // @namespace    local
-// @version      1.1.7
+// @version      1.1.8
 // @description  대상 폰트를 유니코드 기반 문자별 폰트 분할해서 교체
 // @author       bluedahlia83
 // @match        *://*/*
-// @run-at       document-start
+// @run-at       document-body
 // @grant        none
 // ==/UserScript==
 
@@ -88,52 +88,30 @@ function buildFontFaceRules(fontFamily, segments) {
   return segments
     .map(({ locals, unicodeRange }) => {
       const srcList = locals.map((name) => `local("${name}")`).join(", ");
-      return `@font-face { font-family: "${fontFamily}"; src: ${srcList}; unicode-range: ${unicodeRange}; }`;
+      return `@font-face { font-family: "${fontFamily}"; src: ${srcList}; unicode-range: ${unicodeRange}; font-display: swap; }`;
     })
     .join("\n");
 }
 
-function buildStylesheet({ targetFonts, fallbackFamily, segments }) {
-  const families = [...targetFonts, fallbackFamily];
-  const fontFaceCss = families.map((font) => buildFontFaceRules(font, segments)).join("\n");
-
+function buildStylesheet({ fallbackFamily, targetFonts, segments }) {
+  const fontFaceCss = targetFonts.map((font) => buildFontFaceRules(font, segments)).join("\n");
   const bodyFallbackCss = `body { font-family: "${fallbackFamily}", "Noto Sans CJK JP", sans-serif; }`;
 
   return `${fontFaceCss}\n${bodyFallbackCss}`;
 }
 
-function appendToRoot(styleEl) {
-  if (!document.documentElement) {
-    return false;
-  }
-  if (!document.getElementById(styleEl.id)) {
-    document.documentElement.appendChild(styleEl);
-  }
-  return true;
-}
+function injectStyle() {
+  const target = document.head || document.documentElement;
+  if (!target || document.getElementById("selective-font-replacer-style")) return;
 
-function injectStyle(cssText) {
   const styleEl = document.createElement("style");
   styleEl.id = "selective-font-replacer-style";
-  styleEl.textContent = cssText;
-
-  if (appendToRoot(styleEl)) return;
-
-  const observer = new MutationObserver(() => {
-    if (appendToRoot(styleEl)) {
-      observer.disconnect();
-    }
-  });
-  observer.observe(document, { childList: true, subtree: true });
-
-  document.addEventListener(
-    "DOMContentLoaded",
-    () => {
-      observer.disconnect();
-      appendToRoot(styleEl);
-    },
-    { once: true },
-  );
+  styleEl.textContent = buildStylesheet(CONFIG);;
+  target.appendChild(styleEl);
 }
 
-injectStyle(buildStylesheet(CONFIG));
+if (document.readyState === "loading") {
+  window.addEventListener("DOMContentLoaded", injectStyle, { once: true });
+} else {
+  injectStyle();
+}
