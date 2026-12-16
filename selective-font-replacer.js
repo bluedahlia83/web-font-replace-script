@@ -1,118 +1,115 @@
 // ==UserScript==
 // @name         Selective Font Replacer
 // @namespace    local
-// @version      1.1.9
+// @version      1.2.1
 // @description  대상 폰트를 유니코드 기반 문자별 폰트 분할해서 교체
 // @author       bluedahlia83
 // @match        *://*/*
-// @run-at       document-body
+// @run-at       document-start
 // @grant        none
 // ==/UserScript==
 
 "use strict";
 
-const CONFIG = {
-  fallbackFamily: "MixedCJK",
-  targetFonts: [
-    "Yu Gothic",
-    "Yu Gothic Medium",
-    "游ゴシック",
-    "游ゴシック Medium",
-    "Segoe UI",
-    "Roboto",
-    "Arial",
-    "Helvetica",
-    "Tahoma",
-    "Verdana",
-    "Apple SD Gothic Neo",
-    "Meiryo",
-    "メイリオ",
-    "새굴림",
-    "돋움",
-    "돋움체",
-    "Dotum",
-    "DotumChe",
-    "굴림",
-    "굴림체",
-    "Gulim",
-    "GulimChe",
-    "바탕",
-    "바탕체",
-    "Batang",
-    "BatangChe",
-    "맑은 고딕",
-    "malgun",
-    "Malgun Gothic",
-    "SpotifyMixUI",
-    "Motiva Sans",
-  ],
-  segments: [
-    // 1. 알파벳 및 기본 구두점
-    {
-      locals: ["Ubuntu-R", "Ubuntu"],
-      unicodeRange: [
-        "U+0000-002F",
-        "U+0030-0039", // 숫자
-        "U+003A-00FF",
-      ].join(", "),
-    },
-    // 2. 숫자 및 CJK/일본어
-    {
-      locals: ["migu-1c-regular", "Migu 1C"],
-      unicodeRange: [
-        "U+3000-303F", // CJK 기호 및 구두점
-        "U+3040-309F", // 히라가나
-        "U+30A0-30FF", // 가타카나
-        "U+31F0-31FF", // 가타카나 음성 확장
-        "U+3400-4DBF", // CJK 통합 한자 확장 A
-        "U+4E00-9FFF", // CJK 통합 한자
-        "U+F900-FAFF", // CJK 호환 한자
-        "U+FF00-FFEF", // 반각 및 전각 문자
-      ].join(", "),
-    },
-    // 3. 한글
-    {
-      locals: ["Noto-Sans-KR", "Noto Sans KR"],
-      unicodeRange: [
-        "U+1100-11FF", // 한글 자모
-        "U+3130-318F", // 한글 호환 자모
-        "U+A960-A97F", // 한글 자모 확장-A
-        "U+AC00-D7AF", // 한글 음절
-        "U+D7B0-D7FF", // 한글 자모 확장-B
-      ].join(", "),
-    },
-  ],
-};
+const FALLBACK = "MixedCJK";
+const TARGET_FONTS = [
+  "Yu Gothic",
+  "Yu Gothic Medium",
+  "游ゴシック",
+  "游ゴシック Medium",
+  "Segoe UI",
+  "Roboto",
+  "Arial",
+  "Helvetica",
+  "Tahoma",
+  "Verdana",
+  "Apple SD Gothic Neo",
+  "Meiryo",
+  "メイリオ",
+  "새굴림",
+  "돋움",
+  "돋움체",
+  "Dotum",
+  "DotumChe",
+  "굴림",
+  "굴림체",
+  "Gulim",
+  "GulimChe",
+  "바탕",
+  "바탕체",
+  "Batang",
+  "BatangChe",
+  "맑은 고딕",
+  "malgun",
+  "Malgun Gothic",
+  "SpotifyMixUI",
+  "Motiva Sans",
+];
+const SEGMENTS = [
+  // 1. 알파벳 및 기본 구두점
+  {
+    regular: ["Ubuntu-R", "Ubuntu"],
+    bold: ["Ubuntu-B"],
+    unicodeRange: "U+0020-052F, U+1E00-22FF, U+2C60-2C7F, U+2DE0-2DFF, U+A640-A69F",
+  },
+  // 2. 일본어 폰트 범위
+  {
+    regular: ["migu-1c-regular", "Migu 1C"],
+    bold: ["migu-1c-bold"],
+    unicodeRange: "U+2300-25FF, U+2600-27BF, U+3000-312F, U+3190-33FF, U+3400-4DBF, U+4E00-9FFF, U+F900-FAFF, U+FF00-FFEF, U+20000-2A6DF",
+  },
+  // 3. 한글
+  {
+    regular: ["Noto-Sans-KR", "Noto Sans KR"],
+    bold: ["Noto-Sans-KR-Bold"],
+    unicodeRange: "U+1100-11FF, U+3130-318F, U+A960-A97F, U+AC00-D7FF",
+  },
+  // 4. 기타 문자
+  {
+    regular: ["NotoSansCJKjp-Regular", "Noto Sans CJK JP"],
+    bold: ["NotoSansCJKjp-Bold"],
+    unicodeRange: "U+0530-10FF, U+1200-1DFF, U+27C0-2AFF, U+2C00-2C5F, U+2C80-2DDF, U+2E00-2FFF, U+4DC0-4DFF, U+A000-A63F, U+A6A0-A95F, U+A980-ABFF, U+D800-F8FF, U+FB00-FEFF, U+FFF0-1F2FF, U+1FB00-1FFFF, U+2A6E0-10FFFF",
+  },
+];
 
-function buildFontFaceRules(fontFamily, segments) {
-  return segments
-    .map(({ locals, unicodeRange }) => {
-      const srcList = locals.map((name) => `local("${name}")`).join(", ");
-      return `@font-face { font-family: "${fontFamily}"; src: ${srcList}; unicode-range: ${unicodeRange}; font-display: swap; }`;
-    })
-    .join("\n");
+const toSource = (names) => names.map((n) => `local("${n}")`).join(", ");
+const normalize = (name) => name.replace(/^["']|["']$/g, "").toLowerCase();
+const targets = new Map([...TARGET_FONTS, FALLBACK].map((name) => [normalize(name), name]));
+
+// JS로 동적 등록되는 대상 웹폰트 차단
+const OrigFontFace = window.FontFace;
+window.FontFace = new Proxy(OrigFontFace, {
+  construct(target, [family, ...rest], newTarget) {
+    if (targets.has(normalize(String(family)))) family = "__blocked__";
+    return Reflect.construct(target, [family, ...rest], newTarget);
+  },
+});
+
+// font-weight별로 source 문자열을 생성
+const SOURCES = SEGMENTS.flatMap(({ regular, bold, unicodeRange }) => {
+  const regularList = ["100", "200", "300", "400", "500"].map((weight) => ({ source: toSource(regular), weight, unicodeRange }));
+  // Bold가 없으면 Regular로 폴백
+  const boldList = ["600", "700", "800", "900"].map((weight) => ({ source: toSource([...bold, ...regular]), weight, unicodeRange }));
+  return [...regularList, ...boldList];
+});
+
+// 대상 폰트에 대해 유니코드 범위별로 FontFace 등록
+targets.forEach((family) => {
+  for (const { source, weight, unicodeRange } of SOURCES) {
+    document.fonts.add(new OrigFontFace(family, source, { weight, unicodeRange, display: "block" }));
+  }
+});
+
+// 기본 폰트 패밀리 설정
+function addFallback() {
+  const style = document.createElement("style");
+  style.textContent = `body { font-family: "${FALLBACK}", "Noto Sans CJK JP", "Segoe UI Symbol", "Segoe UI Emoji", system-ui, sans-serif; }`;
+  (document.head || document.documentElement).appendChild(style);
 }
 
-function buildStylesheet({ fallbackFamily, targetFonts, segments }) {
-  const families = [...targetFonts, fallbackFamily];
-  const fontFaceCss = families.map((font) => buildFontFaceRules(font, segments)).join("\n");
-  const bodyFallbackCss = `body { font-family: "${fallbackFamily}", "Noto Sans CJK JP", "Segoe UI Symbol", "Segoe UI Emoji", system-ui, sans-serif; }`;
-
-  return `${fontFaceCss}\n${bodyFallbackCss}`;
-}
-
-function injectStyle() {
-  const target = document.head || document.documentElement;
-  if (!target || document.getElementById("selective-font-replacer-style")) return;
-
-  const styleEl = document.createElement("style");
-  styleEl.id = "selective-font-replacer-style";
-  styleEl.textContent = buildStylesheet(CONFIG);;
-  target.appendChild(styleEl);
-}
-
-if (document.readyState === "loading") {
-  window.addEventListener("DOMContentLoaded", injectStyle, { once: true });
+// DOMContentLoaded 전에 실행되면 document.documentElement가 아직 없을 수 있음
+if (document.documentElement) {
+  addFallback();
 } else {
-  injectStyle();
+  document.addEventListener("DOMContentLoaded", addFallback, { once: true });
 }
